@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 import time
 import uuid
@@ -17,24 +18,23 @@ import app.models.domain # Ensure models are loaded
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("gitamitra.api")
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    logger.info("Starting GitaMitra Production API...")
+async def _init_database():
+    """Run DB schema setup and optional seeding without blocking API startup/liveness."""
     try:
         from sqlalchemy import text, select, func
         from app.models.gita import Chapter
         from app.core.database import async_session_maker
-        
+
         async with engine.begin() as conn:
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;"))
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(20) DEFAULT 'user';"))
             await conn.run_sync(Base.metadata.create_all)
-            
+
         async with async_session_maker() as session:
             res = await session.execute(select(func.count(Chapter.id)))
             count = res.scalar() or 0
-            
+
         if count < 18:
             logger.info("Empty scripture database detected. Auto-seeding Gita chapters, verses, and embeddings...")
             from scripts.seed_gita import seed_data
@@ -42,7 +42,14 @@ async def lifespan(app: FastAPI):
             logger.info("Scripture and pre-computed embeddings seeding completed.")
     except Exception as e:
         logger.warning(f"Lifespan database setup exception: {e}")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Starting GitaMitra Production API...")
+    db_init_task = asyncio.create_task(_init_database())
     yield
+    if not db_init_task.done():
+        db_init_task.cancel()
     logger.info("Graceful shutdown: closing GitaMitra API resources...")
 
 app = FastAPI(

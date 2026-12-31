@@ -40,8 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Proactively warm up backend if it's sleeping on Render free tier
-    fetch(`${API_BASE}/health`, { mode: "cors" }).catch(() => {});
+    // Proactively warm up backend (use lightweight liveness probe, no DB query)
+    fetch(`${API_BASE}/health/live`, { mode: "cors" }).catch(() => {});
 
     const token = typeof window !== "undefined" ? (localStorage.getItem("gitamitra_token") || localStorage.getItem("token")) : null;
     if (!token) {

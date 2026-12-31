@@ -34,8 +34,20 @@ export default function Login() {
       });
 
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.detail || "Login failed");
+        let detail = "";
+        try {
+          const data = await res.json();
+          detail = data.detail || data.message || "";
+        } catch {
+          // Non-JSON response (e.g. Render 429 plain text or 504 HTML)
+        }
+        if (res.status === 429) {
+          throw new Error(detail || "Server is waking up or temporarily rate-limited. Please wait a minute and try again.");
+        }
+        if (res.status >= 502 && res.status <= 504) {
+          throw new Error(detail || "Backend server is waking up or unreachable right now. Please try again in a moment.");
+        }
+        throw new Error(detail || "Login failed");
       }
 
       const data = await res.json();

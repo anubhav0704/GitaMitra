@@ -6,17 +6,17 @@ import Link from "next/link";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage, LanguageSwitcherButton } from "../../context/LanguageContext";
 import { API_BASE, setAuthToken, getAuthHeaders, resilientFetch } from "../../lib/api";
-import { 
-  ArrowRight, 
-  Lock, 
-  Mail, 
-  User, 
-  Sparkles, 
-  Eye, 
-  EyeOff, 
-  AlertTriangle, 
-  ShieldCheck, 
-  CheckSquare, 
+import {
+  ArrowRight,
+  Lock,
+  Mail,
+  User,
+  Sparkles,
+  Eye,
+  EyeOff,
+  AlertTriangle,
+  ShieldCheck,
+  CheckSquare,
   Square,
   X,
   Scale,
@@ -62,8 +62,20 @@ export default function Register() {
       });
 
       if (!registerRes.ok) {
-        const data = await registerRes.json();
-        throw new Error(data.detail || "Registration failed");
+        let detail = "";
+        try {
+          const data = await registerRes.json();
+          detail = data.detail || data.message || "";
+        } catch {
+          // Non-JSON response (e.g. Render 429 plain text or 504 HTML)
+        }
+        if (registerRes.status === 429) {
+          throw new Error(detail || "Server is waking up or temporarily rate-limited. Please wait a minute and try again.");
+        }
+        if (registerRes.status >= 502 && registerRes.status <= 504) {
+          throw new Error(detail || "Backend server is waking up or unreachable right now. Please try again in a moment.");
+        }
+        throw new Error(detail || "Registration failed");
       }
 
       // 2. Login to get cookie and access token
@@ -94,7 +106,7 @@ export default function Register() {
         headers: getAuthHeaders(),
         credentials: "include",
       });
-      
+
       if (meRes.ok) {
         const userData = await meRes.json();
         login(userData, loginData.access_token);
@@ -411,31 +423,28 @@ export default function Register() {
             <div className="flex border-b border-amber-500/20 px-4 bg-amber-500/5 text-xs font-serif font-semibold">
               <button
                 onClick={() => setActiveDocTab("disclaimer")}
-                className={`py-2.5 px-4 border-b-2 transition-colors cursor-pointer ${
-                  activeDocTab === "disclaimer"
+                className={`py-2.5 px-4 border-b-2 transition-colors cursor-pointer ${activeDocTab === "disclaimer"
                     ? "border-amber-500 text-amber-900 dark:text-amber-200 font-bold"
                     : "border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-300"
-                }`}
+                  }`}
               >
                 Important Disclaimers
               </button>
               <button
                 onClick={() => setActiveDocTab("terms")}
-                className={`py-2.5 px-4 border-b-2 transition-colors cursor-pointer ${
-                  activeDocTab === "terms"
+                className={`py-2.5 px-4 border-b-2 transition-colors cursor-pointer ${activeDocTab === "terms"
                     ? "border-amber-500 text-amber-900 dark:text-amber-200 font-bold"
                     : "border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-300"
-                }`}
+                  }`}
               >
                 Terms of Service
               </button>
               <button
                 onClick={() => setActiveDocTab("privacy")}
-                className={`py-2.5 px-4 border-b-2 transition-colors cursor-pointer ${
-                  activeDocTab === "privacy"
+                className={`py-2.5 px-4 border-b-2 transition-colors cursor-pointer ${activeDocTab === "privacy"
                     ? "border-amber-500 text-amber-900 dark:text-amber-200 font-bold"
                     : "border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-300"
-                }`}
+                  }`}
               >
                 Privacy Policy
               </button>

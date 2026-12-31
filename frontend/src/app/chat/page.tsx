@@ -320,7 +320,7 @@ export default function ChatPage() {
       else if (audioBlob.type.includes("mp4")) ext = "mp4";
 
       formData.append("file", audioBlob, `speech.${ext}`);
-      formData.append("detect_language", "true");
+      formData.append("language", language === "hi" ? "hi" : "en");
 
       const res = await fetch(`${API_BASE}/voice/transcribe`, {
         method: "POST",
@@ -331,6 +331,14 @@ export default function ChatPage() {
 
       if (res.ok) {
         const data = await res.json();
+        if (data.provider === "mock") {
+          setVoiceNotice(
+            isHindi
+              ? "वॉइस ट्रांसक्रिप्शन सेवा अभी कॉन्फ़िगर नहीं है (mock मोड)। कृपया टाइप करके पूछें।"
+              : "Voice transcription API key is not configured on the server (mock mode). Please type your message."
+          );
+          return;
+        }
         if (data.text && data.text.trim()) {
           setInputText(data.text.trim());
           setIsVoiceInput(true);
@@ -340,7 +348,11 @@ export default function ChatPage() {
             textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
           }
         } else {
-          setVoiceNotice("No speech recognized. Please speak clearly and try again.");
+          setVoiceNotice(
+            isHindi
+              ? "कोई आवाज़ स्पष्ट सुनाई नहीं दी। कृपया थोड़ा साफ़ बोलकर पुनः प्रयास करें।"
+              : "No speech recognized. Please speak clearly and try again."
+          );
         }
       } else {
         const errData = await res.json().catch(() => ({}));

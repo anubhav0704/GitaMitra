@@ -38,17 +38,19 @@ class WhisperSTTProvider(STTProvider):
         # Form fields
         data = {
             "model": self.model,
-            "response_format": "verbose_json"
+            "response_format": "verbose_json",
+            "temperature": "0",
         }
         
-        # If user explicitly selected Hindi or English, hint the model
-        if language and language.lower() in ("hi", "hindi"):
+        # If user explicitly selected Hindi or English, hint the model and use a matching prompt
+        norm_lang = (language or "").strip().lower()
+        if norm_lang in ("hi", "hindi", "hi-in"):
             data["language"] = "hi"
-        elif language and language.lower() in ("en", "english"):
+            data["prompt"] = "भगवद गीता, श्री कृष्ण, अर्जुन, धर्म, कर्म, योग, श्लोक, शांति।"
+        elif norm_lang in ("en", "english", "en-in", "en-us"):
             data["language"] = "en"
-
-        # Provide a spiritual prompt hint so Whisper recognizes Sanskrit and Hindi terminology accurately
-        data["prompt"] = "Bhagavad Gita, Krishna, Arjuna, dharma, karma, yoga, shloka, peace, duty, seeker."
+            data["prompt"] = "Bhagavad Gita, Krishna, Arjuna, dharma, karma, yoga, shloka."
+        # When auto-detecting, omit the English prompt to avoid biasing Hindi/Hinglish speech into English hallucinations.
 
         # Prepare multipart files
         files = {
